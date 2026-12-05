@@ -3,11 +3,31 @@
  * @author C0ffiz
  * @authorLink https://github.com/C0ffiz
  * @description Reativa o Go Live nativo do Discord ("Compartilhar Tela") e transmite a tela direto do Discord via VDO.Ninja (P2P), com um Rich Presence "Assistir Transmissão" para quem quiser assistir no navegador.
- * @version 2.3.0
+ * @version 2.3.1
  * @source https://github.com/C0ffiz/Discord-VDO-Share
  * @website https://github.com/C0ffiz/Discord-VDO-Share
  * @updateUrl https://raw.githubusercontent.com/C0ffiz/Discord-VDO-Share/main/VDOShare.plugin.js
  */
+/*@cc_on
+@if (@_jscript)
+    // Opened by Windows (double click / "Abrir") instead of BetterDiscord:
+    // explain and offer to install it in BetterDiscord's plugins folder.
+    var shell = WScript.CreateObject("WScript.Shell");
+    var fs = new ActiveXObject("Scripting.FileSystemObject");
+    var pathPlugins = shell.ExpandEnvironmentStrings("%APPDATA%\\BetterDiscord\\plugins");
+    var pathSelf = WScript.ScriptFullName;
+    shell.Popup("Este arquivo é um plugin do BetterDiscord e não deve ser aberto com um clique duplo.\nEle precisa ficar na pasta de plugins do BetterDiscord.", 0, "VDOShare - plugin do BetterDiscord", 0x30);
+    if (fs.GetParentFolderName(pathSelf) === fs.GetAbsolutePathName(pathPlugins)) {
+        shell.Popup("O plugin já está na pasta certa.\nAtive o VDOShare em Configurações do Discord > BetterDiscord > Plugins.", 0, "VDOShare já instalado", 0x40);
+    } else if (!fs.FolderExists(pathPlugins)) {
+        shell.Popup("Não encontrei a pasta de plugins do BetterDiscord:\n" + pathPlugins + "\nO BetterDiscord está instalado?", 0, "VDOShare - pasta não encontrada", 0x10);
+    } else if (shell.Popup("Quer que eu copie o plugin para a pasta de plugins do BetterDiscord?", 0, "Instalar o VDOShare", 0x34) === 6) {
+        fs.CopyFile(pathSelf, fs.BuildPath(pathPlugins, fs.GetFileName(pathSelf)), true);
+        shell.Exec("explorer " + pathPlugins);
+        shell.Popup("Pronto! Agora ative o VDOShare em Configurações do Discord > BetterDiscord > Plugins.", 0, "VDOShare instalado", 0x40);
+    }
+    WScript.Quit();
+@else@*/
 
 /*
  * VDOShare
@@ -2120,3 +2140,5 @@ const PICKER_CSS = `
 .vdoshare-quality-note { margin-bottom: 8px; font-size: 14px; color: var(--text-muted, #b5bac1); }
 .vdoshare-picker-cancel { margin-left: auto; padding: 8px 16px; border: 0; border-radius: 4px; cursor: pointer; background: var(--button-secondary-background, #4e5058); color: #fff; }
 `;
+
+/*@end@*/

@@ -108,6 +108,7 @@ Para transmitir **só o áudio de uma aba** com o seletor nativo do Chrome, use 
 
 1. Baixe [`VDOShare.plugin.js`](./VDOShare.plugin.js).
 2. **Configurações → BetterDiscord → Plugins → Abrir pasta de plugins** e coloque o arquivo lá.
+   - Não dê clique duplo no arquivo `.js`: o Windows tenta executá-lo com o *Windows Script Host* e mostra um "Erro de sintaxe". Se isso acontecer, o próprio arquivo explica e oferece copiar-se para a pasta de plugins (`%APPDATA%\BetterDiscord\plugins`).
 3. Ative o **VDOShare**.
 4. Configure o **Application ID** (próxima seção).
 
@@ -174,6 +175,7 @@ Não é preciso bot nem token.
 
 | Problema | Solução |
 |---|---|
+| "Windows Script Host — Erro de sintaxe" ao abrir o arquivo | O arquivo foi aberto pelo Windows, não pelo BetterDiscord. Não dê clique duplo: copie-o para a pasta de plugins (ou aceite a cópia que o próprio arquivo oferece). |
 | O botão "Compartilhar Tela" continua travado | Veja o status em **Configurações → Ações**. Uma atualização do Discord pode ter mudado o experimento ou os módulos: use `/vdoshare` enquanto isso e abra uma issue com o erro do console (Ctrl+Shift+I). |
 | "não foi possível carregar o SDK" | O jsDelivr e o unpkg estão inacessíveis na sua rede ou o arquivo mudou. Tente de novo mais tarde. |
 | Tela preta para quem assiste com a tela parada | Mexa em algo na tela ou ative "Reenviar quadros em telas paradas". |
