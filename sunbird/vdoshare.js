@@ -1,5 +1,5 @@
 // @description Faz o botão "Compartilhar tela" do Discord transmitir pelo VDO.Ninja, em segundo plano (não usa o Go Live do Discord). Também: /vdoshare.
-// @version 2.1.0
+// @version 2.2.0
 // @author C0ffiz
 // @platform windows-x86_64
 // @permissions native
@@ -10,7 +10,7 @@
 // e controla um Chrome/Edge sem janela, que captura e transmite. Sem o módulo, o Discord volta a mostrar a janela dele.
 
 const LIB_URL = "https://raw.githubusercontent.com/C0ffiz/Discord-VDO-Share/main/sunbird/vdoshare_nativo.dll";
-const LIB_SHA256 = "fd6bad333817436069036db5acf88339544ab50b6026e431450878f1952354cc"; // só carrega o arquivo com este hash
+const LIB_SHA256 = "700e1f5e96b953a6b16715f50e6ba00dfe626cb368fe9667261650cef586731e"; // só carrega o arquivo com este hash
 
 const settings = phoenix.settings.define({
   resolution: { type: "select", title: "Resolução", default: "1080", options: [{ label: "720p", value: "720" }, { label: "1080p", value: "1080" }, { label: "1440p", value: "1440" }] },
@@ -21,7 +21,30 @@ const settings = phoenix.settings.define({
 });
 
 /*PAGINA*/
-// Roda dentro do navegador invisível: captura a tela e publica no VDO.Ninja.
+// Roda dentro do navegador invisível: junta o som do PC, que chega do módulo nativo por __som, e o microfone, se pedido.
+async function mistura(cfg) {
+  const ctx = new AudioContext({ sampleRate: 48000 }), saida = ctx.createMediaStreamDestination();
+  if (cfg.som) {
+    // Fila de 1 s: começa a tocar com 80 ms guardados e, se atrasar mais de 300 ms, descarta o excesso.
+    const fila = `registerProcessor("fila", class extends AudioWorkletProcessor {
+      constructor() { super(); this.b = new Float32Array(96000); this.r = this.w = 0; this.on = false;
+        this.port.onmessage = e => { for (const x of new Int16Array(e.data)) this.b[this.w++ % 96000] = x / 32768; if (this.w - this.r > 28800) this.r = this.w - 7680; }; }
+      process(_, [o]) { if (!this.on && this.w - this.r < 7680) return true; this.on = true;
+        for (let i = 0; i < o[0].length; i++) { if (this.r >= this.w) { this.on = false; break; } o[0][i] = this.b[this.r++ % 96000]; o[1][i] = this.b[this.r++ % 96000]; } return true; }
+    });`;
+    await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([fila], { type: "text/javascript" })));
+    const no = new AudioWorkletNode(ctx, "fila", { numberOfInputs: 0, outputChannelCount: [2] });
+    no.connect(saida);
+    window.__som = t => { const d = Uint8Array.from(atob(t), c => c.charCodeAt(0)); no.port.postMessage(d.buffer, [d.buffer]); };
+  }
+  if (cfg.mic) ctx.createMediaStreamSource(await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })).connect(saida);
+  await ctx.resume();
+  const faixa = saida.stream.getAudioTracks()[0];
+  faixa.contentHint = "music";
+  return faixa;
+}
+
+// Também dentro dele: captura a tela e publica no VDO.Ninja.
 async function pagina(cfg) {
   const s = window.__vdo = { vivo: false, espectadores: 0, fim: null };
   const codigo = await (await fetch("https://cdn.jsdelivr.net/npm/@vdoninja/sdk@1.6.2/vdoninja-sdk.min.js")).text();
@@ -30,11 +53,9 @@ async function pagina(cfg) {
   const mod = { exports: {} };
   new Function("module", "exports", "define", codigo)(mod, mod.exports, undefined);
   const SDK = mod.exports.VDONinjaSDK || mod.exports;
-  const midia = cfg.teste ? cfg.teste() : await navigator.mediaDevices.getDisplayMedia({
-    video: { width: { ideal: Math.round(cfg.altura * 16 / 9) }, height: { ideal: cfg.altura }, frameRate: { ideal: cfg.fps } },
-    audio: cfg.som ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false } : false, systemAudio: cfg.som ? "include" : "exclude",
-  });
-  const video = midia.getVideoTracks()[0];
+  const tela = cfg.teste ? cfg.teste() : await navigator.mediaDevices.getDisplayMedia({ video: { width: { ideal: Math.round(cfg.altura * 16 / 9) }, height: { ideal: cfg.altura }, frameRate: { ideal: cfg.fps } }, audio: false });
+  const video = tela.getVideoTracks()[0], midia = new MediaStream([video]);
+  if (cfg.som || cfg.mic) midia.addTrack(await mistura(cfg));
   video.contentHint = "motion";
   video.addEventListener("ended", () => { s.fim = "a janela ou tela transmitida foi fechada"; });
   const vdo = new SDK({ salt: "vdo.ninja" }), quem = new Set();
@@ -77,7 +98,14 @@ async function evaluate(session, expression, timeout) {
   return r.result.value;
 }
 
-async function start({ source, sound }) {
+const SOUNDS = [
+  { value: "sem-discord", label: "Som do PC, sem o Discord", live: "com o som do PC" },
+  { value: "janela", label: "Só o som do programa da janela escolhida", live: "com o som do programa" },
+  { value: "tudo", label: "Som do PC inteiro, com as vozes da chamada", live: "com todo o som do PC" },
+  { value: "", label: "Sem som", live: "sem som" },
+];
+
+async function start({ source, pid, sound, mic }) {
   if (live || busy) return null;
   busy = true;
   try {
@@ -93,11 +121,18 @@ async function start({ source, sound }) {
     const session = (await cdp("Target.attachToTarget", { targetId: target.targetId, flatten: true })).sessionId;
     await cdp("Page.navigate", { url: "https://vdo.ninja/robots.txt" }, session, 20000);
     for (let i = 0; i < 100 && !(await evaluate(session, "location.host === 'vdo.ninja' && document.readyState === 'complete'")); i++) await phoenix.sleep(100);
-    const info = await evaluate(session, `(${pagina})(${JSON.stringify({ id, altura, fps, kbps, som: !!sound && !source })})`, 40000);
+    if (mic) await cdp("Browser.grantPermissions", { origin: "https://vdo.ninja", permissions: ["audioCapture"] });
+    const info = await evaluate(session, `${mistura};(${pagina})(${JSON.stringify({ id, altura, fps, kbps, som: !!sound, mic: !!mic })})`, 40000);
+    // "Só o programa" precisa de uma janela; com a tela inteira, vale o som do PC sem o Discord.
+    if (sound === "janela" && !source) sound = "sem-discord";
+    if (sound) {
+      const r = native("som_iniciar", (sound === "janela" ? String(pid) : sound) + "\n" + session);
+      if (r !== "ok") { phoenix.log.warn("som: " + r); sound = ""; }
+    }
     phoenix.log.info(`ao vivo: ${info}`);
     live = { session, url: viewerUrl(id, kbps), at: Date.now(), viewers: 0, name: source || "Tela inteira" };
     phoenix.ui.copy(live.url);
-    phoenix.ui.toast(`🔴 Você está ao vivo${sound && !source ? ", com o som do PC" : ", sem som"}. O link para assistir foi copiado.`);
+    phoenix.ui.toast(`🔴 Você está ao vivo, ${SOUNDS.find(x => x.value === sound).live}${mic ? " e o microfone" : ""}. O link para assistir foi copiado.`);
     const app = String(settings.appId || "").trim();
     if (/^\d{15,22}$/.test(app)) native("presenca_definir", app + "\n" + JSON.stringify({ type: 3, details: "Compartilhando a tela", state: "Clique em \"Assistir Transmissão\"", timestamps: { start: live.at }, buttons: [{ label: "Assistir Transmissão", url: live.url }] }));
     watch(live);
@@ -133,15 +168,16 @@ function stop(reason) {
 }
 
 function openPicker() {
-  const windows = JSON.parse(native("janelas") || "[]"), choice = { source: "", sound: false };
+  const windows = JSON.parse(native("janelas") || "[]"), choice = { source: "", pid: 0, sound: phoenix.storage.get("sound") ?? "sem-discord", mic: false };
   page?.close();
   page = phoenix.ui.openPage({
     title: "Compartilhar tela",
+    // Listas em vez de chaves: numa página do Sunbird, a chave não muda de posição sozinha.
     sections: [
-      { type: "select", title: "O que transmitir", value: "", options: [{ label: "Tela inteira", value: "" }, ...windows.map(t => ({ label: t.length > 70 ? t.slice(0, 69) + "…" : t, value: t }))], onChange(v) { choice.source = v; } },
-      // Lista em vez de chave: numa página do Sunbird, a chave não muda de posição sozinha.
-      { type: "select", title: "Som (só com a tela inteira)", value: "", options: [{ label: "Sem som", value: "" }, { label: "Som do PC, com as vozes da chamada (quem está nela se ouvirá)", value: "sim" }], onChange(v) { choice.sound = v === "sim"; } },
-      { type: "buttons", align: "right", buttons: [{ label: "Transmitir ao vivo", primary: true, size: "medium", onPress() { page.close(); if (choice.source && choice.sound) phoenix.ui.toast("Transmitindo sem som: ele só funciona com a tela inteira."); start(choice); } }] },
+      { type: "select", title: "O que transmitir", value: "", options: [{ label: "Tela inteira", value: "" }, ...windows.map(([t]) => ({ label: t.length > 70 ? t.slice(0, 69) + "…" : t, value: t }))], onChange(v) { choice.source = v; choice.pid = windows.find(([t]) => t === v)?.[1] ?? 0; } },
+      { type: "select", title: "Som", value: choice.sound, options: SOUNDS.map(({ label, value }) => ({ label, value })), onChange(v) { choice.sound = v; phoenix.storage.set("sound", v); } },
+      { type: "select", title: "Microfone", value: "", options: [{ label: "Não transmitir", value: "" }, { label: "Transmitir junto", value: "sim" }], onChange(v) { choice.mic = v === "sim"; } },
+      { type: "buttons", align: "right", buttons: [{ label: "Transmitir ao vivo", primary: true, size: "medium", onPress() { page.close(); start(choice); } }] },
     ],
   });
 }

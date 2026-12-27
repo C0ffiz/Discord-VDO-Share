@@ -28,7 +28,7 @@ Baixe esta pasta, rode **`Instalar no Sunbird.cmd`**, feche o Discord de vez (í
 ## Uso
 
 1. Em uma chamada, clique em **Compartilhar Tela**, ou digite `/vdoshare` em qualquer conversa.
-2. Escolha a tela inteira ou uma janela e clique em **Transmitir ao vivo**. O link para assistir é copiado.
+2. Escolha a tela inteira ou uma janela, o som e o microfone, e clique em **Transmitir ao vivo**. O link para assistir é copiado.
 3. Clique no mesmo botão para copiar o link de novo ou encerrar. Fechar o Discord também encerra.
 
 | Ajuste do plugin | Para que serve |
@@ -37,7 +37,16 @@ Baixe esta pasta, rode **`Instalar no Sunbird.cmd`**, feche o Discord de vez (í
 | ID fixo da transmissão | Mantém sempre o mesmo link. Vazio: um link novo a cada vez. Quem tem o link pode assistir. |
 | Application ID | Mostra no seu perfil o botão **Assistir Transmissão**. [Como criar](../README.md#application-id-necessário-para-o-botão-do-rich-presence). |
 
-**Som do PC:** só com a tela inteira, e inclui as vozes da chamada. Quem estiver na chamada e assistindo vai se ouvir.
+**Som** (a última escolha fica guardada):
+
+| Opção | O que transmite |
+|---|---|
+| Som do PC, sem o Discord | Jogos, músicas e programas. As vozes da chamada ficam de fora, então quem está nela não se ouve. |
+| Só o som do programa da janela escolhida | Apenas o programa que você está mostrando. |
+| Som do PC inteiro, com as vozes da chamada | Tudo o que sai nas suas caixas de som. |
+| Sem som | Só a imagem. |
+
+**Microfone:** desligado por padrão, e volta a ficar desligado a cada transmissão. Na chamada, as pessoas já ouvem você pelo Discord.
 
 ## Diferenças para a versão Electron
 
@@ -51,6 +60,7 @@ Baixe esta pasta, rode **`Instalar no Sunbird.cmd`**, feche o Discord de vez (í
 - **`vdoshare_nativo.dll`** faz o que um plugin comum não consegue:
   - troca só a janela "Compartilhamento de tela indisponível" (o bloqueio por região) por um aviso ao plugin; a restrição do Discord não é alterada e o Go Live dele nunca é iniciado;
   - controla um Chrome ou Edge sem janela, com perfil próprio, que captura a tela, codifica na placa de vídeo (H.264) quando possível e publica com o SDK do VDO.Ninja;
+  - captura o som pela captura por processo do Windows, que permite deixar o Discord de fora;
   - publica o Rich Presence pelo canal local oficial do Discord.
 - O módulo procura a função pelos textos que ela usa, não por um endereço fixo, para continuar valendo em outras versões do Discord. Na dúvida, não mexe em nada: a janela original volta a aparecer, e o `/vdoshare` continua funcionando.
 
