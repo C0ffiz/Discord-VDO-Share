@@ -38,4 +38,4 @@ SOFTWARE.
 
 ## VDO.Ninja SDK
 
-The plugin downloads `@vdoninja/sdk` 1.6.2 (`vdoninja-sdk.min.js`) at runtime. It is not bundled in this repository. The SDK is Copyright (c) 2025-2026 Steve Seguin and licensed under the Mozilla Public License 2.0; source: <https://github.com/steveseguin/ninjasdk>.
+Both versions download `@vdoninja/sdk` 1.6.2 (`vdoninja-sdk.min.js`) at runtime. It is not bundled in this repository. The SDK is Copyright (c) 2025-2026 Steve Seguin and licensed under the Mozilla Public License 2.0; source: <https://github.com/steveseguin/ninjasdk>.

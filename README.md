@@ -1,5 +1,18 @@
 # Discord VDO Share
 
+Compartilhe a tela no Discord pelo [VDO.Ninja](https://vdo.ninja), com o próprio botão **"Compartilhar Tela"**. Há duas versões, conforme o Discord que você usa:
+
+| Seu Discord | Versão | Onde está |
+|---|---|---|
+| **Electron** (o clássico) com [BetterDiscord](https://betterdiscord.app) — Windows, macOS e Linux | [`VDOShare.plugin.js`](./VDOShare.plugin.js) | o restante desta página |
+| **Phoenix** (o novo) com [Sunbird](https://sunbird.tools) — Windows x64 | [`sunbird/vdoshare.js`](./sunbird/vdoshare.js) | **[guia da versão Phoenix](./sunbird/README.md)** |
+
+O BetterDiscord não funciona no Phoenix. Se ele sumiu das configurações do Discord sem motivo, provavelmente o seu Discord mudou para o Phoenix.
+
+---
+
+## Versão Electron (BetterDiscord)
+
 Plugin para o [BetterDiscord](https://betterdiscord.app) que **reativa o Go Live nativo do Discord** (o botão **"Compartilhar Tela"**) e transmite a sua tela **direto do Discord** via [VDO.Ninja](https://vdo.ninja), sem abrir navegador. A mídia é P2P (WebRTC) e não passa pelos servidores de mídia do Discord. Por isso funciona onde o Go Live está bloqueado (como no Brasil desde agosto de 2026) e chega a 1080p+ sem Nitro.
 
 - Você usa a interface de sempre do Discord: botão **Compartilhar Tela**, seletor de janela/tela, qualidade, selo **AO VIVO**, a sua prévia da transmissão e **Parar transmissão**.

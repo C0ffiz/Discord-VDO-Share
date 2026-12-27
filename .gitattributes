@@ -1,0 +1,6 @@
+# Scripts do Windows: guardados com CRLF, para funcionar em qualquer forma de download.
+*.cmd -text
+*.ps1 -text
+*.js text eol=lf
+*.rs text eol=lf
+*.dll binary
