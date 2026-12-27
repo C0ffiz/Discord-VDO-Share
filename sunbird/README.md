@@ -29,7 +29,9 @@ Baixe esta pasta, rode **`Instalar no Sunbird.cmd`**, feche o Discord de vez (í
 
 1. Em uma chamada, clique em **Compartilhar Tela**, ou digite `/vdoshare` em qualquer conversa.
 2. Escolha a tela inteira ou uma janela, o som e o microfone, e clique em **Transmitir ao vivo**. O link para assistir é copiado.
-3. Clique no mesmo botão para copiar o link de novo ou encerrar. Fechar o Discord também encerra.
+3. Clique no mesmo botão para copiar o link de novo ou encerrar.
+
+**A transmissão para sozinha** quando você sai da chamada, é removido dela, muda de canal, passa a chamada para outro aparelho ou fecha o Discord, para ninguém ficar no ar sem perceber. Se você começou pelo `/vdoshare` fora de uma chamada, ela segue até você encerrar.
 
 | Ajuste do plugin | Para que serve |
 |---|---|

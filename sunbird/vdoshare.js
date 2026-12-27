@@ -1,8 +1,8 @@
 // @description Faz o botão "Compartilhar tela" do Discord transmitir pelo VDO.Ninja, em segundo plano (não usa o Go Live do Discord). Também: /vdoshare.
-// @version 2.2.0
+// @version 2.3.0
 // @author C0ffiz
 // @platform windows-x86_64
-// @permissions native
+// @permissions native gateway gateway-send
 
 // VDOShare para o Discord Phoenix com Sunbird. https://github.com/C0ffiz/Discord-VDO-Share/tree/main/sunbird
 // Licença: Open Software License 3.0 (veja LICENSE.md).
@@ -69,7 +69,7 @@ async function pagina(cfg) {
 }
 /*FIM*/
 
-let page = null, lib = null, live = null, busy = false, off = false, seq = 0;
+let page = null, lib = null, live = null, busy = false, off = false, seq = 0, aborted = null;
 const waiting = new Map();
 const native = (name, arg = "") => phoenix.native.call(lib, name, arg);
 const randomId = n => Array.from({ length: n }, () => "abcdefghijkmnpqrstuvwxyz23456789"[Math.floor(Math.random() * 32)]).join("");
@@ -108,6 +108,7 @@ const SOUNDS = [
 async function start({ source, pid, sound, mic }) {
   if (live || busy) return null;
   busy = true;
+  aborted = null;
   try {
     const altura = Number(settings.resolution) || 1080, fps = Math.min(144, Math.max(5, Math.round(settings.fps) || 60)), kbps = Math.min(50000, Math.max(500, Math.round(settings.bitrate) || 8000));
     const id = String(settings.streamId || "").replace(/[^A-Za-z0-9_]/g, "") || randomId(14), largura = Math.round(altura * 16 / 9);
@@ -129,6 +130,7 @@ async function start({ source, pid, sound, mic }) {
       const r = native("som_iniciar", (sound === "janela" ? String(pid) : sound) + "\n" + session);
       if (r !== "ok") { phoenix.log.warn("som: " + r); sound = ""; }
     }
+    if (aborted) throw new Error(aborted);
     phoenix.log.info(`ao vivo: ${info}`);
     live = { session, url: viewerUrl(id, kbps), at: Date.now(), viewers: 0, name: source || "Tela inteira" };
     phoenix.ui.copy(live.url);
@@ -139,8 +141,8 @@ async function start({ source, pid, sound, mic }) {
     return live.url;
   } catch (error) {
     native("fechar");
-    phoenix.log.error(String(error));
-    phoenix.ui.toast(`VDOShare: não foi possível transmitir (${error.message}).`);
+    if (aborted) phoenix.ui.toast(`A transmissão não começou: ${aborted}.`);
+    else { phoenix.log.error(String(error)); phoenix.ui.toast(`VDOShare: não foi possível transmitir (${error.message}).`); }
     return null;
   } finally { busy = false; }
 }
@@ -159,6 +161,8 @@ async function watch(current) {
 }
 
 function stop(reason) {
+  // Ainda começando: fecha o navegador já, e o start() desiste.
+  if (busy && !live) { aborted = reason || "cancelada"; native("fechar"); return; }
   if (!live) return;
   live = null;
   waiting.clear();
@@ -192,6 +196,34 @@ function openLive() {
     ],
   });
 }
+
+// ---------- Sair da chamada encerra a transmissão ----------
+// Sem isso, seria fácil esquecer a tela no ar. Vale ao desligar, ser removido, mudar de canal ou passar a chamada para outro aparelho.
+let me = null, session = null, channel; // channel: undefined = ainda não se sabe; null = fora de chamada
+
+function inChannel(id) {
+  const before = channel;
+  channel = id;
+  if (id !== before) phoenix.log.info(id === null ? "fora de chamada" : "em chamada");
+  if (id === before || before === null || (before === undefined && id !== null)) return;
+  if (lib === null || !(live || busy)) return;
+  stop(id === null ? "você saiu da chamada" : "você mudou de chamada");
+}
+
+// O que este Discord envia ao entrar, trocar, sair ou silenciar. Só observa.
+phoenix.gateway.onSend(4, p => { inChannel(p.channel_id == null ? null : String(p.channel_id)); });
+
+function voiceState(v) {
+  if (!v?.user_id || String(v.user_id) !== String(phoenix.here?.()?.userId ?? me)) return;
+  const id = v.channel_id == null ? null : String(v.channel_id), other = session !== null && v.session_id && v.session_id !== session;
+  if (!other) return inChannel(id);
+  if (id !== null && channel !== null) inChannel(null); // a chamada foi para outro aparelho
+}
+
+const listen = (name, handler) => { const event = phoenix.gateway[name]; if (event) phoenix.on(event, handler); else phoenix.log.warn(`evento ${name} não existe nesta versão`); };
+listen("ready", r => { me = r?.user?.id ?? me; session = r?.session_id ?? session; });
+listen("voiceStateUpdate", voiceState);
+listen("voiceStateUpdateBatch", b => { for (const v of b?.voice_states ?? []) voiceState(v); });
 
 const clicked = () => { if (busy) return phoenix.ui.toast("Iniciando a transmissão..."); live ? openLive() : openPicker(); };
 
